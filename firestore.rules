@@ -1,0 +1,105 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: rooms
+    // Document ID: santamarket-2026 (single shared room for the 7-person Secret Santa market)
+    // Fields:
+    //   - version: int (required, >= 1) - schema version
+    //   - friends: list (required, size 3..20) - participant display names
+    //   - initialBalance: number (required, > 0) - starting cash per participant
+    //   - liquidity: number (required, > 0) - AMM pool liquidity parameter
+    //   - markets: list (required, size <= 400) - prediction market objects
+    //   - users: map (required, size <= 25) - participant balances and positions keyed by name
+    //   - trades: list (required, size <= 500) - recent trade history entries
+    //   - updatedAt: number | timestamp (required) - last sync timestamp (epoch ms or Firestore timestamp)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isTargetRoom(roomId) {
+      return roomId == 'santamarket-2026';
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidList(val, minSize, maxSize) {
+      return val is list && val.size() >= minSize && val.size() <= maxSize;
+    }
+
+    function isValidTimestampOrEpoch(val) {
+      return (val is number && val > 0) || val is timestamp;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidRoomState(data) {
+      let allowedFields = [
+        'version',
+        'friends',
+        'initialBalance',
+        'liquidity',
+        'markets',
+        'users',
+        'trades',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(data, allowedFields) &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             data.version is int &&
+             data.version >= 1 &&
+             data.version <= 1000 &&
+             isValidList(data.friends, 3, 20) &&
+             data.initialBalance is number &&
+             data.initialBalance > 0 &&
+             data.initialBalance <= 1000000 &&
+             data.liquidity is number &&
+             data.liquidity > 0 &&
+             data.liquidity <= 1000000 &&
+             isValidList(data.markets, 0, 400) &&
+             data.users is map &&
+             data.users.size() <= 25 &&
+             isValidList(data.trades, 0, 500) &&
+             isValidTimestampOrEpoch(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /rooms/{roomId} {
+      // Allow direct document reads/listeners only for the shared room; deny collection listing
+      allow get: if isTargetRoom(roomId);
+      allow list: if false;
+
+      // Allow create and update only for the shared room with strict schema, type, and size bounds
+      allow create: if isTargetRoom(roomId) && isValidRoomState(request.resource.data);
+      allow update: if isTargetRoom(roomId) && isValidRoomState(request.resource.data);
+
+      // Never allow deleting the shared room from the client
+      allow delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

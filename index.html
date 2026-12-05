@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SantaMarket — Quiniela Navideña de Intercambio</title>
+  <meta name="description" content="Mercado de predicciones estilo Polymarket para adivinar quién le regala a quién en el intercambio navideño." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand" id="logoBtn" role="button" tabindex="0">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L14.8 8.2L21 9.2L16.5 13.6L17.6 20L12 16.9L6.4 20L7.5 13.6L3 9.2L9.2 8.2L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">SantaMarket</span>
+          <span class="brand-badge">QUINIELA 2026</span>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input id="searchInput" type="search" placeholder="Buscar amigo o pareja (ej. Sofía, Mateo)..." autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        <div class="trader-picker" title="Selecciona tu perfil para apostar">
+          <span class="trader-label">Apostando como</span>
+          <select id="activeTraderSelect" aria-label="Seleccionar apostador"></select>
+        </div>
+
+        <div class="portfolio-pill" id="portfolioPill" title="Tu saldo disponible y valor en posiciones">
+          <div class="pill-stat">
+            <span class="pill-label">Saldo</span>
+            <span class="pill-value mono" id="navCash">$1,000</span>
+          </div>
+          <div class="pill-divider"></div>
+          <div class="pill-stat">
+            <span class="pill-label">Portafolio</span>
+            <span class="pill-value mono accent" id="navPortfolio">$1,000</span>
+          </div>
+        </div>
+
+        <button class="btn btn-ghost btn-sm" id="btnHowItWorks" title="Ver explicación de cómo funciona la quiniela">
+          <span>¿Cómo funciona?</span>
+        </button>
+
+        <button class="btn btn-ghost btn-sm" id="btnShareState" title="Compartir o respaldar estado de la quiniela" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+          <span>Sincronizar</span>
+        </button>
+
+        <button class="btn btn-primary btn-sm" id="btnSetup" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Grupo / Resolver</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sub-navigation Tabs -->
+    <div class="subnav">
+      <div class="subnav-inner">
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-view="markets" role="tab" aria-selected="true">Mercados</button>
+          <button class="tab" data-view="matrix" role="tab" aria-selected="false">Matriz de Probabilidades</button>
+          <button class="tab" data-view="leaderboard" role="tab" aria-selected="false">Tabla de Posiciones</button>
+          <button class="tab" data-view="portfolio" role="tab" aria-selected="false">Mis Apuestas</button>
+          <button class="tab" data-view="activity" role="tab" aria-selected="false">Actividad en Vivo</button>
+        </nav>
+
+        <div class="market-stats-strip">
+          <span class="stat-chip" id="liveSyncBadge" title="Estado de sincronización en tiempo real">● Conectando...</span>
+          <span class="stat-chip">Volumen Total: <strong class="mono" id="statTotalVolume">$0</strong></span>
+          <span class="stat-chip">Mercados Activos: <strong class="mono" id="statActiveMarkets">0</strong></span>
+          <span class="stat-chip" id="statResolvedBadge">Resueltos: <strong class="mono" id="statResolvedMarkets">0</strong></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <!-- VIEW 1: MARKETS -->
+    <section id="view-markets" class="view active">
+      <!-- Featured / Analytics Hero Strip -->
+      <div class="hero-grid">
+        <div class="featured-card" id="featuredMarketCard">
+          <div class="featured-header">
+            <div>
+              <span class="tag tag-gold">MERCADO DESTACADO</span>
+              <h1 id="featuredTitle">¿Mateo le regala a Sofía?</h1>
+              <p class="featured-subtitle" id="featuredSubtitle">Mayor volumen de apuestas en las últimas 24h</p>
+            </div>
+            <div class="featured-prob-box">
+              <div class="featured-prob mono" id="featuredProb">34%</div>
+              <div class="featured-delta mono up" id="featuredDelta">+6.4% hoy</div>
+            </div>
+          </div>
+          <div class="featured-chart-wrap">
+            <canvas id="featuredChart"></canvas>
+          </div>
+          <div class="featured-footer">
+            <div class="featured-meta">
+              <span>Volumen: <strong class="mono" id="featuredVol">$0</strong></span>
+              <span>Liquidez: <strong class="mono" id="featuredLiq">$500</strong></span>
+            </div>
+            <div class="featured-cta">
+              <button class="btn btn-yes btn-sm" id="featuredBuyYes">Apostar SÍ</button>
+              <button class="btn btn-no btn-sm" id="featuredBuyNo">Apostar NO</button>
+              <button class="btn btn-ghost btn-sm" id="featuredOpenDetail">Ver detalle →</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="overview-chart-card">
+          <div class="card-header-row">
+            <div>
+              <h2>Top Favoritos del Intercambio</h2>
+              <p class="muted">Parejas con mayor probabilidad implícita según el mercado</p>
+            </div>
+          </div>
+          <div class="overview-chart-wrap">
+            <canvas id="topPairsChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label for="filterGiver">Quién regala:</label>
+          <select id="filterGiver">
+            <option value="all">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterReceiver">Quién recibe:</label>
+          <select id="filterReceiver">
+            <option value="all">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="sortBy">Ordenar por:</label>
+          <select id="sortBy">
+            <option value="volume">Mayor Volumen</option>
+            <option value="probDesc">Mayor Probabilidad (SÍ)</option>
+            <option value="probAsc">Menor Probabilidad (SÍ)</option>
+            <option value="movers">Mayor Cambio</option>
+          </select>
+        </div>
+        <div class="filter-pills">
+          <button class="pill-btn active" data-status="all">Todos</button>
+          <button class="pill-btn" data-status="open">Abiertos</button>
+          <button class="pill-btn" data-status="resolved">Resueltos</button>
+        </div>
+      </div>
+
+      <!-- Markets Grid -->
+      <div class="markets-grid" id="marketsGrid"></div>
+    </section>
+
+    <!-- VIEW 2: PROBABILITY MATRIX -->
+    <section id="view-matrix" class="view">
+      <div class="section-header">
+        <div>
+          <h2>Matriz de Probabilidades (Quién → A quién)</h2>
+          <p class="muted">Vista rápida de todas las combinaciones. Haz clic en cualquier celda para abrir el mercado y apostar.</p>
+        </div>
+      </div>
+      <div class="matrix-card">
+        <div class="matrix-scroll" id="matrixContainer"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LEADERBOARD -->
+    <section id="view-leaderboard" class="view">
+      <div class="section-header">
+        <div>
+          <h2>Tabla de Posiciones</h2>
+          <p class="muted">Ranking en tiempo real por valor total del portafolio (saldo + valor actual de tus acciones).</p>
+        </div>
+      </div>
+      <div class="leaderboard-grid">
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Participante</th>
+                <th class="num">Saldo</th>
+                <th class="num">En Apuestas</th>
+                <th class="num">Valor Total</th>
+                <th class="num">Ganancia (P&amp;L)</th>
+                <th class="num">ROI</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardBody"></tbody>
+          </table>
+        </div>
+        <div class="chart-card">
+          <h3>Comparativa de Portafolios</h3>
+          <p class="muted">Valor neto actual por amigo</p>
+          <div class="leaderboard-chart-wrap">
+            <canvas id="leaderboardChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MY PORTFOLIO -->
+    <section id="view-portfolio" class="view">
+      <div class="section-header">
+        <div>
+          <h2>Mis Apuestas — <span id="portfolioOwnerName" class="accent"></span></h2>
+          <p class="muted">Tus posiciones abiertas y resueltas. Puedes vender tus acciones en cualquier momento antes de la revelación.</p>
+        </div>
+      </div>
+      <div class="portfolio-kpis" id="portfolioKpis"></div>
+      <div class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mercado</th>
+              <th>Lado</th>
+              <th class="num">Acciones</th>
+              <th class="num">Precio Prom.</th>
+              <th class="num">Precio Actual</th>
+              <th class="num">Valor</th>
+              <th class="num">P&amp;L</th>
+              <th class="num">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="portfolioBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 5: ACTIVITY -->
+    <section id="view-activity" class="view">
+      <div class="section-header">
+        <div>
+          <h2>Actividad en Vivo</h2>
+          <p class="muted">Historial reciente de compras, ventas y resoluciones en la quiniela.</p>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="activity-list" id="activityList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: MARKET DETAIL & TRADE -->
+  <div class="modal-backdrop" id="marketModal" aria-hidden="true">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modalMarketTitle">
+      <button class="modal-close" id="closeMarketModal" aria-label="Cerrar">✕</button>
+      <div class="market-detail-layout">
+        <!-- Left: Chart + Info -->
+        <div class="market-detail-main">
+          <div class="detail-header">
+            <div class="detail-avatars" id="modalAvatars"></div>
+            <div>
+              <div class="detail-badges" id="modalBadges"></div>
+              <h2 id="modalMarketTitle">¿Mateo le regala a Sofía?</h2>
+            </div>
+          </div>
+
+          <div class="detail-prob-row">
+            <span class="detail-prob mono" id="modalProb">34%</span>
+            <span class="detail-prob-label">probabilidad de SÍ</span>
+            <span class="detail-delta mono" id="modalDelta">+4.2%</span>
+          </div>
+
+          <div class="timeframe-row">
+            <button class="tf-btn active" data-tf="all">TODO</button>
+            <button class="tf-btn" data-tf="24h">24H</button>
+            <button class="tf-btn" data-tf="6h">6H</button>
+            <span class="detail-vol muted">Vol: <strong class="mono" id="modalVolume">$0</strong></span>
+          </div>
+
+          <div class="detail-chart-wrap">
+            <canvas id="detailChart"></canvas>
+          </div>
+
+          <div class="detail-subtabs">
+            <h4>Últimas Operaciones en este Mercado</h4>
+            <div class="mini-trades" id="modalTradesList"></div>
+          </div>
+        </div>
+
+        <!-- Right: Polymarket Trade Ticket -->
+        <aside class="trade-ticket">
+          <div class="ticket-tabs">
+            <button class="ticket-tab active" data-mode="buy">Comprar</button>
+            <button class="ticket-tab" data-mode="sell">Vender</button>
+          </div>
+
+          <div class="outcome-selector">
+            <button class="outcome-btn yes active" data-side="YES" id="btnSideYes">
+              <span>SÍ</span>
+              <strong class="mono" id="ticketYesPrice">34¢</strong>
+            </button>
+            <button class="outcome-btn no" data-side="NO" id="btnSideNo">
+              <span>NO</span>
+              <strong class="mono" id="ticketNoPrice">66¢</strong>
+            </button>
+          </div>
+
+          <div class="ticket-field">
+            <div class="field-label-row">
+              <label for="tradeAmountInput" id="tradeAmountLabel">Monto a apostar ($)</label>
+              <span class="muted mono" id="ticketAvailable">Disp: $1,000</span>
+            </div>
+            <div class="amount-input-wrap">
+              <span class="currency-prefix" id="amountPrefix">$</span>
+              <input id="tradeAmountInput" type="number" min="1" step="1" value="10" />
+            </div>
+            <div class="quick-amounts" id="quickAmounts">
+              <button type="button" class="quick-btn" data-add="5">+$5</button>
+              <button type="button" class="quick-btn" data-add="10">+$10</button>
+              <button type="button" class="quick-btn" data-add="25">+$25</button>
+              <button type="button" class="quick-btn" data-max="true">Máx</button>
+            </div>
+          </div>
+
+          <div class="ticket-summary">
+            <div class="summary-row">
+              <span>Precio promedio</span>
+              <strong class="mono" id="summaryAvgPrice">34.0¢</strong>
+            </div>
+            <div class="summary-row">
+              <span id="summarySharesLabel">Acciones estimadas</span>
+              <strong class="mono" id="summaryShares">147.06</strong>
+            </div>
+            <div class="summary-row">
+              <span id="summaryReturnLabel">Retorno potencial</span>
+              <strong class="mono up" id="summaryReturn">$147.06 (+194%)</strong>
+            </div>
+            <div class="summary-row">
+              <span>Impacto en precio</span>
+              <strong class="mono" id="summaryImpact">+2.1%</strong>
+            </div>
+          </div>
+
+          <div class="ticket-warning" id="ticketWarning" hidden></div>
+
+          <button class="btn btn-yes btn-block" id="executeTradeBtn">Comprar SÍ</button>
+          <p class="ticket-footnote">AMM de producto constante (CPMM). Cada acción ganadora paga $1.00 al resolverse.</p>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GROUP SETUP & RESOLUTION -->
+  <div class="modal-backdrop" id="setupModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="setupModalTitle">
+      <button class="modal-close" id="closeSetupModal" aria-label="Cerrar">✕</button>
+      <h2 id="setupModalTitle">Configurar Quiniela y Resolver</h2>
+      <div class="setup-tabs">
+        <button class="setup-tab active" data-stab="group">1. Participantes</button>
+        <button class="setup-tab" data-stab="resolve">2. Resolver Intercambio</button>
+      </div>
+
+      <!-- Tab 1: Group -->
+      <div class="setup-pane active" id="stab-group">
+        <p class="muted">Escribe los nombres de tus amigos (uno por línea o separados por coma). Al guardar se reiniciará la quiniela con todas las combinaciones posibles.</p>
+        <div class="form-group">
+          <label for="friendsListInput">Lista de amigos (mínimo 3, recomendado 4–10)</label>
+          <textarea id="friendsListInput" rows="5" placeholder="Sofía&#10;Mateo&#10;Valentina&#10;Diego&#10;Camila&#10;Sebastián"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="initialBalanceInput">Saldo inicial por persona ($)</label>
+            <input id="initialBalanceInput" type="number" min="10" step="10" value="50" />
+          </div>
+          <div class="form-group">
+            <label for="liquidityInput">Liquidez inicial por mercado ($)</label>
+            <input id="liquidityInput" type="number" min="10" step="10" value="50" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="btnResetDemo">Restaurar Demo</button>
+          <button class="btn btn-primary" id="btnApplyGroup">Crear Nueva Quiniela</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Resolve -->
+      <div class="setup-pane" id="stab-resolve">
+        <p class="muted">Cuando abran los regalos, selecciona quién le regaló a quién. Los mercados se resolverán automáticamente a <strong>100% SÍ</strong> o <strong>0% NO</strong> y se pagará a los ganadores.</p>
+        <div id="resolveList" class="resolve-list"></div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="btnResolveMarkets">Resolver y Pagar Apuestas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SYNC / SHARE -->
+  <div class="modal-backdrop" id="syncModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <button class="modal-close" id="closeSyncModal" aria-label="Cerrar">✕</button>
+      <h2 id="syncModalTitle">Sincronizar con Amigos</h2>
+      <p class="muted">Como esta página corre 100% estática en GitHub Pages, puedes compartir el estado exacto de la quiniela mediante enlace o archivo JSON.</p>
+      <div class="sync-actions">
+        <button class="btn btn-primary btn-block" id="btnCopyShareLink">Copiar enlace con estado actual</button>
+        <button class="btn btn-ghost btn-block" id="btnExportJson">Descargar respaldo (.json)</button>
+        <label class="btn btn-ghost btn-block file-label">
+          Importar archivo (.json)
+          <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+        </label>
+      </div>
+      <p class="sync-feedback muted" id="syncFeedback"></p>
+    </div>
+  </div>
+
+  <!-- MODAL: WELCOME ONBOARDING -->
+  <div class="modal-backdrop" id="welcomeModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
+      <div class="welcome-header">
+        <span class="tag tag-gold">INTERCAMBIO NAVIDEÑO 2026</span>
+        <h2 id="welcomeModalTitle">Bienvenido a SantaMarket — ¿Cómo funciona?</h2>
+        <p class="muted">Adivina quién le regala a quién apostando como en Polymarket.</p>
+      </div>
+
+      <div class="how-it-works-steps">
+        <div class="how-step">
+          <span class="how-num mono">1</span>
+          <div>
+            <strong>Todos arrancan con $50 pesos</strong>
+            <p>Cada integrante inicia con <strong>$50</strong> para repartir entre las parejas que crea más probables (o apostar en contra con <strong>NO</strong>).</p>
+          </div>
+        </div>
+        <div class="how-step">
+          <span class="how-num mono">2</span>
+          <div>
+            <strong>Acciones SÍ desde 10 centavos (10¢)</strong>
+            <p>Al inicio todas las parejas valen <strong>10¢</strong> (`10%`). Con tus $50 puedes comprar cientos de acciones a precio barato.</p>
+          </div>
+        </div>
+        <div class="how-step">
+          <span class="how-num mono">3</span>
+          <div>
+            <strong>Las probabilidades se mueven en vivo</strong>
+            <p>Cuando alguien compra <strong>SÍ</strong>, el precio y la probabilidad suben automáticamente. Puedes <strong>vender</strong> tus acciones antes del intercambio para asegurar ganancia.</p>
+          </div>
+        </div>
+        <div class="how-step">
+          <span class="how-num mono">4</span>
+          <div>
+            <strong>Día del intercambio: $1.00 por acción ganadora</strong>
+            <p>Al revelar quién le dio a quién, cada acción correcta paga <strong>$1.00</strong> y las demás quedan en $0. ¡Gana quien termine con más dinero en la Tabla de Posiciones!</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>¿Quién eres? Selecciona tu perfil para entrar:</label>
+        <div class="welcome-friends-grid" id="welcomeFriendsGrid"></div>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="btnWelcomeEnter">Entrar a la Quiniela ($50 disponibles)</button>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      projectId: "santamarket-quiniela-2026",
+      appId: "1:1744436139:web:acea91665b265cf92170ee",
+      storageBucket: "santamarket-quiniela-2026.firebasestorage.app",
+      apiKey: "AIzaSyBAlRZFgZiMVT4qpCyCiSK-cwBaMwC1bGs",
+      authDomain: "santamarket-quiniela-2026.firebaseapp.com",
+      messagingSenderId: "1744436139"
+    };
+
+    const fbApp = initializeApp(firebaseConfig);
+    const db = getFirestore(fbApp);
+    const roomRef = doc(db, "rooms", "santamarket-2026");
+
+    window.SantaCloud = {
+      async save(st) {
+        const payload = {
+          version: st.version || 1,
+          friends: st.friends,
+          initialBalance: st.initialBalance,
+          liquidity: st.liquidity,
+          markets: st.markets,
+          users: st.users,
+          trades: (st.trades || []).slice(0, 450),
+          updatedAt: Date.now()
+        };
+        await setDoc(roomRef, payload);
+      },
+      subscribe(onRemote, getFallbackState) {
+        return onSnapshot(
+          roomRef,
+          async (snap) => {
+            const badge = document.getElementById("liveSyncBadge");
+            if (badge) {
+              badge.textContent = "● En vivo";
+              badge.style.color = "#10b981";
+            }
+            if (!snap.exists()) {
+              await this.save(getFallbackState());
+              return;
+            }
+            onRemote(snap.data());
+          },
+          (err) => {
+            console.warn("Firestore sync error:", err);
+            const badge = document.getElementById("liveSyncBadge");
+            if (badge) {
+              badge.textContent = "● Modo local";
+              badge.style.color = "#f59e0b";
+            }
+          }
+        );
+      }
+    };
+
+    if (typeof window.initCloudSync === "function") {
+      window.initCloudSync();
+    }
+  </script>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
