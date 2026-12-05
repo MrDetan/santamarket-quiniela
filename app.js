@@ -556,10 +556,11 @@ function renderHeroCharts() {
     featuredChartInstance = c;
   });
 
-  // Top 7 parejas por probabilidad
+  const mobile = window.innerWidth <= 640;
+  // Top parejas por probabilidad (5 en móvil para mayor claridad, 7 en escritorio)
   const topPairs = [...state.markets]
     .sort((a, b) => getMarketProb(b) - getMarketProb(a))
-    .slice(0, 7);
+    .slice(0, mobile ? 5 : 7);
 
   const ctx = document.getElementById("topPairsChart").getContext("2d");
   if (topPairsChartInstance) topPairsChartInstance.destroy();
@@ -575,7 +576,7 @@ function renderHeroCharts() {
             getMarketProb(m) >= 0.4 ? "rgba(16, 185, 129, 0.75)" : "rgba(59, 130, 246, 0.75)"
           ),
           borderRadius: 6,
-          barThickness: 18,
+          barThickness: mobile ? 14 : 18,
         },
       ],
     },
@@ -596,11 +597,16 @@ function renderHeroCharts() {
           min: 0,
           max: 100,
           grid: { color: "rgba(36,48,71,0.5)" },
-          ticks: { color: "#94a3b8", callback: (v) => `${v}%` },
+          ticks: {
+            color: "#94a3b8",
+            maxTicksLimit: mobile ? 5 : 6,
+            font: { size: mobile ? 10 : 11 },
+            callback: (v) => `${v}%`,
+          },
         },
         y: {
           grid: { display: false },
-          ticks: { color: "#e2e8f0", font: { size: 12, weight: "600" } },
+          ticks: { color: "#e2e8f0", font: { size: mobile ? 11 : 12, weight: "600" } },
         },
       },
     },
@@ -654,13 +660,22 @@ function renderLineChart(canvasId, history, color, setInstance) {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { color: "#64748b", maxTicksLimit: 6, font: { size: 11 } },
+          ticks: {
+            color: "#64748b",
+            maxTicksLimit: window.innerWidth <= 640 ? 4 : 6,
+            font: { size: window.innerWidth <= 640 ? 10 : 11 },
+          },
         },
         y: {
           min: 0,
           max: 100,
           grid: { color: "rgba(36,48,71,0.45)" },
-          ticks: { color: "#94a3b8", callback: (v) => `${v}%`, font: { size: 11 } },
+          ticks: {
+            color: "#94a3b8",
+            maxTicksLimit: window.innerWidth <= 640 ? 5 : 6,
+            callback: (v) => `${v}%`,
+            font: { size: window.innerWidth <= 640 ? 10 : 11 },
+          },
         },
       },
     },
@@ -849,6 +864,7 @@ function renderLeaderboard() {
     })
     .join("");
 
+  const mobile = window.innerWidth <= 640;
   const ctx = document.getElementById("leaderboardChart").getContext("2d");
   if (leaderboardChartInstance) leaderboardChartInstance.destroy();
   leaderboardChartInstance = new Chart(ctx, {
@@ -861,20 +877,33 @@ function renderLeaderboard() {
           data: rows.map((r) => Number(r.totalValue.toFixed(2))),
           backgroundColor: rows.map((r) => r.user.color),
           borderRadius: 8,
+          barThickness: mobile ? 16 : undefined,
         },
       ],
     },
     options: {
+      indexAxis: mobile ? "y" : "x",
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: "#e2e8f0" } },
-        y: {
-          grid: { color: "rgba(36,48,71,0.5)" },
-          ticks: { color: "#94a3b8", callback: (v) => `$${v}` },
-        },
-      },
+      scales: mobile
+        ? {
+            x: {
+              grid: { color: "rgba(36,48,71,0.5)" },
+              ticks: { color: "#94a3b8", font: { size: 10 }, callback: (v) => `$${v}` },
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: "#e2e8f0", font: { size: 11, weight: "600" } },
+            },
+          }
+        : {
+            x: { grid: { display: false }, ticks: { color: "#e2e8f0" } },
+            y: {
+              grid: { color: "rgba(36,48,71,0.5)" },
+              ticks: { color: "#94a3b8", callback: (v) => `$${v}` },
+            },
+          },
     },
   });
 }
