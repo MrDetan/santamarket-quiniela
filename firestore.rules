@@ -8,7 +8,7 @@ service cloud.firestore {
     // ===============================================================
     //
     // Collection: rooms
-    // Document ID: santamarket-2026 (single shared room for the 7-person Secret Santa market)
+    // Document ID: santamarket-2026-v2 (single shared room for the 7-person Secret Santa market)
     // Fields:
     //   - version: int (required, >= 1, <= 1000, immutable) - schema version
     //   - friends: list (required, size 3..20, immutable) - participant display names
@@ -26,7 +26,7 @@ service cloud.firestore {
     // ===============================================================
 
     function isTargetRoom(roomId) {
-      return roomId == 'santamarket-2026';
+      return roomId == 'santamarket-2026-v2';
     }
 
     function hasRequiredFields(data, fields) {

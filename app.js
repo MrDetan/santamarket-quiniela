@@ -2,7 +2,7 @@
 // SantaMarket — Módulo privado (sin variables globales expuestas en consola)
 // ============================================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
-import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+import { getFirestore, doc, onSnapshot, setDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
 import { DEFAULT_FRIENDS, getInitials, createFreshState } from "./data.js";
 
 const firebaseConfig = Object.freeze({
@@ -16,21 +16,41 @@ const firebaseConfig = Object.freeze({
 
 const fbApp = initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
-const roomRef = doc(db, "rooms", "santamarket-2026");
+const roomRef = doc(db, "rooms", "santamarket-2026-v2");
+
+function buildCloudPayload(st) {
+  return {
+    version: st.version || 1,
+    friends: st.friends,
+    initialBalance: st.initialBalance,
+    liquidity: st.liquidity,
+    markets: st.markets,
+    users: st.users,
+    trades: (st.trades || []).slice(0, 450),
+    updatedAt: Date.now(),
+  };
+}
 
 const SantaCloud = {
   async save(st) {
-    const payload = {
-      version: st.version || 1,
-      friends: st.friends,
-      initialBalance: st.initialBalance,
-      liquidity: st.liquidity,
-      markets: st.markets,
-      users: st.users,
-      trades: (st.trades || []).slice(0, 450),
-      updatedAt: Date.now(),
-    };
-    await setDoc(roomRef, payload);
+    await setDoc(roomRef, buildCloudPayload(st));
+  },
+  async transact(mutator) {
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(roomRef);
+      const base = snap.exists() ? snap.data() : structuredClone(state);
+      const result = mutator(base);
+      if (!result || !result.ok) {
+        return result || { ok: false, error: "Operación cancelada." };
+      }
+      const nextPayload = buildCloudPayload(base);
+      // Asegurar monotonicidad en updatedAt para la regla de Firestore
+      if (snap.exists() && typeof snap.data().updatedAt === "number" && nextPayload.updatedAt <= snap.data().updatedAt) {
+        nextPayload.updatedAt = snap.data().updatedAt + 1;
+      }
+      tx.set(roomRef, nextPayload);
+      return { ok: true, state: nextPayload, message: result.message };
+    });
   },
   subscribe(onRemote, getFallbackState) {
     return onSnapshot(
@@ -59,7 +79,7 @@ const SantaCloud = {
   },
 };
 
-const STORAGE_KEY = "santamarket_state_v4";
+const STORAGE_KEY = "santamarket_state_v5";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
 const RESULTS_TARGET_MS = new Date("2026-12-06T22:00:00-07:00").getTime();
 const RESULTS_AUTO_SHOWN_KEY = "santamarket_results_shown_v4";
@@ -206,15 +226,13 @@ function calcSellSimulation(m, side, sharesToSell) {
   return { proceeds, avgPrice, newProb, newYes, newNo };
 }
 
-function executeTrade(marketId, side, mode, rawInput) {
-  const m = state.markets.find((x) => x.id === marketId);
-  const user = state.users[state.activeTrader];
-  if (!m || !user) return false;
-  if (m.resolved) {
-    showToast("Este mercado ya fue resuelto.", true);
-    return false;
-  }
+function applyTradeToState(targetState, traderName, marketId, side, mode, rawInput) {
+  const m = targetState.markets.find((x) => x.id === marketId);
+  const user = targetState.users[traderName];
+  if (!m || !user) return { ok: false, error: "Mercado o usuario no encontrado." };
+  if (m.resolved) return { ok: false, error: "Este mercado ya fue resuelto." };
 
+  if (!user.positions) user.positions = {};
   if (!user.positions[m.id]) {
     user.positions[m.id] = { yesShares: 0, noShares: 0, costBasisYes: 0, costBasisNo: 0 };
   }
@@ -223,12 +241,10 @@ function executeTrade(marketId, side, mode, rawInput) {
   if (mode === "buy") {
     const amount = Number(rawInput);
     if (!Number.isFinite(amount) || amount <= 0) {
-      showToast("Ingresa un monto válido mayor a $0.", true);
-      return false;
+      return { ok: false, error: "Ingresa un monto válido mayor a $0." };
     }
     if (amount > user.cash + 0.001) {
-      showToast("Saldo insuficiente.", true);
-      return false;
+      return { ok: false, error: "Saldo insuficiente." };
     }
     const sim = calcBuySimulation(m, side, amount);
     user.cash = Number((user.cash - amount).toFixed(2));
@@ -247,7 +263,7 @@ function executeTrade(marketId, side, mode, rawInput) {
     const newP = getMarketProb(m);
     m.history.push({ t: Date.now(), p: Number(newP.toFixed(4)) });
 
-    state.trades.unshift({
+    targetState.trades.unshift({
       id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       t: Date.now(),
       trader: user.name,
@@ -259,54 +275,87 @@ function executeTrade(marketId, side, mode, rawInput) {
       price: Number(sim.avgPrice.toFixed(4)),
     });
 
-    showToast(`Compraste ${sim.shares.toFixed(1)} acciones ${side === "YES" ? "SÍ" : "NO"} en ${m.giver} → ${m.receiver}`);
-  } else {
-    const sharesToSell = Number(rawInput);
-    const owned = side === "YES" ? pos.yesShares : pos.noShares;
-    if (!Number.isFinite(sharesToSell) || sharesToSell <= 0) {
-      showToast("Ingresa una cantidad válida de acciones.", true);
-      return false;
-    }
-    if (sharesToSell > owned + 0.01) {
-      showToast("No tienes suficientes acciones para vender.", true);
-      return false;
-    }
-    const clampedShares = Math.min(sharesToSell, owned);
-    const sim = calcSellSimulation(m, side, clampedShares);
-    user.cash = Number((user.cash + sim.proceeds).toFixed(2));
-    m.yesPool = sim.newYes;
-    m.noPool = sim.newNo;
-    m.volume = Number((m.volume + sim.proceeds).toFixed(2));
-
-    if (side === "YES") {
-      const ratio = owned > 0 ? clampedShares / owned : 1;
-      pos.costBasisYes = Math.max(0, pos.costBasisYes * (1 - ratio));
-      pos.yesShares = Math.max(0, pos.yesShares - clampedShares);
-    } else {
-      const ratio = owned > 0 ? clampedShares / owned : 1;
-      pos.costBasisNo = Math.max(0, pos.costBasisNo * (1 - ratio));
-      pos.noShares = Math.max(0, pos.noShares - clampedShares);
-    }
-
-    const newP = getMarketProb(m);
-    m.history.push({ t: Date.now(), p: Number(newP.toFixed(4)) });
-
-    state.trades.unshift({
-      id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      t: Date.now(),
-      trader: user.name,
-      marketId: m.id,
-      action: "SELL",
-      side,
-      amount: Number(sim.proceeds.toFixed(2)),
-      shares: Number(clampedShares.toFixed(2)),
-      price: Number(sim.avgPrice.toFixed(4)),
-    });
-
-    showToast(`Vendiste ${clampedShares.toFixed(1)} acciones por $${sim.proceeds.toFixed(2)}`);
+    return {
+      ok: true,
+      message: `Compraste ${sim.shares.toFixed(1)} acciones ${side === "YES" ? "SÍ" : "NO"} en ${m.giver} → ${m.receiver}`,
+    };
   }
 
-  saveState();
+  const sharesToSell = Number(rawInput);
+  const owned = side === "YES" ? pos.yesShares : pos.noShares;
+  if (!Number.isFinite(sharesToSell) || sharesToSell <= 0) {
+    return { ok: false, error: "Ingresa una cantidad válida de acciones." };
+  }
+  if (sharesToSell > owned + 0.01) {
+    return { ok: false, error: "No tienes suficientes acciones para vender." };
+  }
+  const clampedShares = Math.min(sharesToSell, owned);
+  const sim = calcSellSimulation(m, side, clampedShares);
+  user.cash = Number((user.cash + sim.proceeds).toFixed(2));
+  m.yesPool = sim.newYes;
+  m.noPool = sim.newNo;
+  m.volume = Number((m.volume + sim.proceeds).toFixed(2));
+
+  if (side === "YES") {
+    const ratio = owned > 0 ? clampedShares / owned : 1;
+    pos.costBasisYes = Math.max(0, pos.costBasisYes * (1 - ratio));
+    pos.yesShares = Math.max(0, pos.yesShares - clampedShares);
+  } else {
+    const ratio = owned > 0 ? clampedShares / owned : 1;
+    pos.costBasisNo = Math.max(0, pos.costBasisNo * (1 - ratio));
+    pos.noShares = Math.max(0, pos.noShares - clampedShares);
+  }
+
+  const newP = getMarketProb(m);
+  m.history.push({ t: Date.now(), p: Number(newP.toFixed(4)) });
+
+  targetState.trades.unshift({
+    id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    t: Date.now(),
+    trader: user.name,
+    marketId: m.id,
+    action: "SELL",
+    side,
+    amount: Number(sim.proceeds.toFixed(2)),
+    shares: Number(clampedShares.toFixed(2)),
+    price: Number(sim.avgPrice.toFixed(4)),
+  });
+
+  return {
+    ok: true,
+    message: `Vendiste ${clampedShares.toFixed(1)} acciones por $${sim.proceeds.toFixed(2)}`,
+  };
+}
+
+async function executeTrade(marketId, side, mode, rawInput) {
+  const traderName = state.activeTrader;
+  const execBtn = document.getElementById("executeTradeBtn");
+  if (execBtn) execBtn.disabled = true;
+
+  try {
+    const txRes = await SantaCloud.transact((remoteState) =>
+      applyTradeToState(remoteState, traderName, marketId, side, mode, rawInput)
+    );
+    if (!txRes.ok) {
+      showToast(txRes.error, true);
+      return false;
+    }
+    state = { ...txRes.state, activeTrader: traderName };
+    saveState(false);
+    showToast(txRes.message);
+  } catch (err) {
+    console.warn("Transacción en Firestore falló, aplicando en modo local:", err);
+    const localRes = applyTradeToState(state, traderName, marketId, side, mode, rawInput);
+    if (!localRes.ok) {
+      showToast(localRes.error, true);
+      return false;
+    }
+    saveState(false);
+    showToast(localRes.message);
+  } finally {
+    if (execBtn) execBtn.disabled = false;
+  }
+
   renderAll();
   if (currentModalMarketId === marketId) {
     renderMarketModal(marketId);
@@ -1122,6 +1171,12 @@ function resolveAllMarkets() {
       return;
     }
     assignments[sel.dataset.resolveGiver] = sel.value;
+  }
+
+  const uniqueReceivers = new Set(Object.values(assignments));
+  if (uniqueReceivers.size !== state.friends.length) {
+    showToast("Cada participante debe recibir exactamente un regalo (no repitas destinatarios).", true);
+    return;
   }
 
   // Resolver mercados y pagar $1 por acción ganadora

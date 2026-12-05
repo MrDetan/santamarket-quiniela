@@ -46,8 +46,9 @@ export function createFreshState(
     .map((f) => f.trim())
     .filter((f, idx, arr) => f.length > 0 && arr.indexOf(f) === idx);
 
-  // Precio inicial de salida: 10 centavos ($0.10) por acción SÍ
-  const baseProb = 0.1;
+  // Probabilidad matemática justa para intercambio secreto: 1 / (N - 1) ≈ 16.7%
+  // Así las (N - 1) opciones de cada persona suman 100% y no hay arbitraje gratis.
+  const baseProb = 1 / Math.max(2, cleanFriends.length - 1);
 
   const users = {};
   cleanFriends.forEach((name, idx) => {
