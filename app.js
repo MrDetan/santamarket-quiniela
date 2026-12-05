@@ -83,6 +83,7 @@ const SantaCloud = {
 };
 
 const STORAGE_KEY = "santamarket_state_v5";
+const BACKUP_STORAGE_KEY = "santamarket_backups_v1";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
 const RESULTS_TARGET_MS = new Date("2026-12-06T21:00:00-07:00").getTime();
 const RESULTS_AUTO_SHOWN_KEY = "santamarket_results_shown_v4";
@@ -1630,8 +1631,45 @@ initEvents();
 renderAll();
 initCloudSync();
 startCountdownTicker();
+startAutoBackup();
 if (!getLockedTrader()) {
   openWelcomeModal();
+}
+
+// ----------------------------------------------------------------------------
+// Respaldo automático periódico (cada 5 min en nube + historial local)
+// ----------------------------------------------------------------------------
+async function runAutoBackup() {
+  if (!state.trades || state.trades.length === 0) return;
+
+  // 1. Respaldo local (últimos 10 snapshots en localStorage)
+  try {
+    const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    const last = list[0];
+    if (!last || last.tradesCount !== state.trades.length) {
+      list.unshift({
+        savedAt: new Date().toISOString(),
+        tradesCount: state.trades.length,
+        state: buildCloudPayload(state),
+      });
+      localStorage.setItem(BACKUP_STORAGE_KEY, JSON.stringify(list.slice(0, 10)));
+    }
+  } catch {}
+
+  // 2. Respaldo inmutable en Firestore cada ventana de 5 minutos
+  try {
+    const bucket = Math.floor(Date.now() / (5 * 60 * 1000));
+    const backupRef = doc(db, "backups", `santamarket-2026-${bucket}`);
+    await setDoc(backupRef, buildCloudPayload(state));
+  } catch {
+    // Si otro amigo ya creó el respaldo de este bloque de 5 min, las reglas lo rechazan sin afectar nada.
+  }
+}
+
+function startAutoBackup() {
+  setTimeout(runAutoBackup, 15000);
+  setInterval(runAutoBackup, 5 * 60 * 1000);
 }
 
 // ----------------------------------------------------------------------------

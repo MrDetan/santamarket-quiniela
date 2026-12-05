@@ -19,6 +19,11 @@ service cloud.firestore {
     //   - trades: list (required, size <= 500) - recent trade history entries
     //   - updatedAt: number (required, > 0, strictly increasing on update) - last sync timestamp (epoch ms Date.now())
     //
+    // Collection: backups
+    // Document ID: santamarket-2026-<epochMs> (matches ^santamarket-2026-[0-9]{1,15}$)
+    // Fields:
+    //   - Same schema as rooms/{roomId} (validated via isValidRoomState); append-only immutable snapshots
+    //
     // ===============================================================
 
     // ===============================================================
@@ -106,6 +111,16 @@ service cloud.firestore {
 
       // Never allow deleting the shared room from the client
       allow delete: if false;
+    }
+
+    match /backups/{backupId} {
+      // Allow direct document reads only for valid backup IDs; deny collection listing
+      allow get: if backupId.matches('^santamarket-2026-[0-9]{1,15}$');
+      allow list: if false;
+
+      // Append-only immutable snapshots validated against the room state schema
+      allow create: if backupId.matches('^santamarket-2026-[0-9]{1,15}$') && isValidRoomState(request.resource.data);
+      allow update, delete: if false;
     }
 
     // Default deny all other paths
