@@ -98,6 +98,21 @@
   <main class="container">
     <!-- VIEW 1: MARKETS -->
     <section id="view-markets" class="view active">
+      <!-- Countdown Banner -->
+      <div class="countdown-banner" id="countdownBanner">
+        <div class="countdown-left">
+          <span class="tag tag-gold" id="countdownTag">REVELACIÓN DE RESULTADOS</span>
+          <div>
+            <strong id="countdownTitle">Cierre y resultados del intercambio: Mañana 6 de Dic · 10:00 PM</strong>
+            <p class="muted" id="countdownSub">Cuando termine el conteo se mostrarán las ganancias finales de cada participante.</p>
+          </div>
+        </div>
+        <div class="countdown-right">
+          <div class="countdown-timer mono" id="countdownTimer">--:--:--</div>
+          <button class="btn btn-primary btn-sm" id="btnOpenResults" hidden>Ver Resultados</button>
+        </div>
+      </div>
+
       <!-- Featured / Analytics Hero Strip -->
       <div class="hero-grid">
         <div class="featured-card" id="featuredMarketCard">
@@ -474,6 +489,40 @@
       </div>
 
       <button class="btn btn-primary btn-block" id="btnWelcomeEnter">Entrar a la Quiniela ($50 disponibles)</button>
+    </div>
+  </div>
+
+  <!-- MODAL: RESULTS / PAYOUTS -->
+  <div class="modal-backdrop" id="resultsModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="resultsModalTitle">
+      <button class="modal-close" id="closeResultsModal" aria-label="Cerrar">✕</button>
+      <div class="welcome-header">
+        <span class="tag tag-gold" id="resultsStatusTag">RESULTADOS OFICIALES</span>
+        <h2 id="resultsModalTitle">Resultados de la Quiniela Navideña</h2>
+        <p class="muted" id="resultsSubtitle">Resumen de cuánto ganó cada participante.</p>
+      </div>
+
+      <div class="podium-grid" id="resultsPodium"></div>
+
+      <div class="table-card" style="margin-top:14px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Participante</th>
+              <th class="num">Total Final</th>
+              <th class="num">Ganancia (P&amp;L)</th>
+              <th class="num">ROI</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="resultsPairsWrap" style="margin-top:16px;" hidden>
+        <h4 style="margin:0 0 8px;font-size:13px;color:var(--text-muted);">Parejas reveladas del intercambio</h4>
+        <div class="results-pairs-grid" id="resultsPairsGrid"></div>
+      </div>
     </div>
   </div>
 

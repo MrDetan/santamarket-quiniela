@@ -1422,6 +1422,110 @@ body {
   opacity: 1;
 }
 
+/* Countdown Banner */
+.countdown-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.14), rgba(16, 185, 129, 0.1));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.countdown-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.countdown-left strong {
+  font-size: 14.5px;
+  display: block;
+}
+
+.countdown-left p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+
+.countdown-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.countdown-timer {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  color: var(--gold);
+}
+
+/* Results Modal */
+.podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.podium-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+}
+
+.podium-card.first {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.podium-rank {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.podium-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.podium-pnl {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.results-pairs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.result-pair-chip {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .podium-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Toast */
 .toast-container {
   position: fixed;

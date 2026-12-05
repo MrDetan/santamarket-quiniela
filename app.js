@@ -61,6 +61,8 @@ const SantaCloud = {
 
 const STORAGE_KEY = "santamarket_state_v4";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
+const RESULTS_TARGET_MS = new Date("2026-12-06T22:00:00-07:00").getTime();
+const RESULTS_AUTO_SHOWN_KEY = "santamarket_results_shown_v4";
 let lockedTraderMemory = null;
 
 let state = loadInitialState();
@@ -1362,6 +1364,13 @@ function initEvents() {
     };
     reader.readAsText(file);
   });
+  // Modal Resultados
+  document.getElementById("btnOpenResults").addEventListener("click", openResultsModal);
+  document.getElementById("closeResultsModal").addEventListener("click", closeResultsModal);
+  document.getElementById("resultsModal").addEventListener("click", (e) => {
+    if (e.target.id === "resultsModal") closeResultsModal();
+  });
+
   // Modal Welcome / ¿Cómo funciona?
   document.getElementById("btnHowItWorks").addEventListener("click", openWelcomeModal);
 
@@ -1460,6 +1469,135 @@ if (isLocalHost) {
 initEvents();
 renderAll();
 initCloudSync();
+startCountdownTicker();
 if (!getLockedTrader()) {
   openWelcomeModal();
+}
+
+// ----------------------------------------------------------------------------
+// Contador regresivo (Mañana 6 de Dic · 10:00 PM) y Modal de Resultados
+// ----------------------------------------------------------------------------
+function renderResultsModal() {
+  const rows = state.friends
+    .map((name) => {
+      const u = state.users[name];
+      const stats = getUserPortfolioStats(u);
+      return { user: u, ...stats };
+    })
+    .sort((a, b) => b.totalValue - a.totalValue);
+
+  const anyResolved = state.markets.some((m) => m.resolved);
+  document.getElementById("resultsStatusTag").textContent = anyResolved
+    ? "RESULTADOS FINALES LIQUIDADOS"
+    : "POSICIONES AL CIERRE (10:00 PM)";
+  document.getElementById("resultsSubtitle").textContent = anyResolved
+    ? "Las parejas ya fueron reveladas y todas las acciones ganadoras pagaron $1.00."
+    : "Aún faltan por confirmar las parejas reales; aquí está cuánto lleva ganado cada quien hasta ahora.";
+
+  const medals = ["🥇", "🥈", "🥉"];
+  document.getElementById("resultsPodium").innerHTML = rows
+    .slice(0, 3)
+    .map((r, idx) => {
+      const sign = r.pnl >= 0 ? "+" : "";
+      return `
+        <div class="podium-card ${idx === 0 ? "first" : ""}">
+          <div class="podium-rank">${medals[idx]}</div>
+          <div class="podium-name">${escapeHtml(r.user.name)}</div>
+          <div class="mono" style="font-size:15px;font-weight:800;margin-top:2px;">${fmtMoney(r.totalValue)}</div>
+          <div class="podium-pnl mono ${r.pnl >= 0 ? "up" : "down"}">${sign}${fmtMoney(r.pnl)}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  document.getElementById("resultsTableBody").innerHTML = rows
+    .map((r, idx) => {
+      const sign = r.pnl >= 0 ? "+" : "";
+      const cls = r.pnl >= 0 ? "up" : "down";
+      return `
+        <tr>
+          <td class="mono">${idx + 1}</td>
+          <td><strong>${escapeHtml(r.user.name)}</strong></td>
+          <td class="num"><strong>${fmtMoney(r.totalValue)}</strong></td>
+          <td class="num ${cls}">${sign}${fmtMoney(r.pnl)}</td>
+          <td class="num ${cls}">${sign}${r.roi.toFixed(1)}%</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const resolvedPairs = state.markets.filter((m) => m.resolved === "YES");
+  const pairsWrap = document.getElementById("resultsPairsWrap");
+  if (resolvedPairs.length) {
+    pairsWrap.hidden = false;
+    document.getElementById("resultsPairsGrid").innerHTML = resolvedPairs
+      .map(
+        (m) => `
+        <div class="result-pair-chip">
+          <strong>${escapeHtml(m.giver)}</strong> → ${escapeHtml(m.receiver)}
+        </div>`
+      )
+      .join("");
+  } else {
+    pairsWrap.hidden = true;
+  }
+}
+
+function openResultsModal() {
+  renderResultsModal();
+  document.getElementById("resultsModal").classList.add("open");
+  document.getElementById("resultsModal").setAttribute("aria-hidden", "false");
+}
+
+function closeResultsModal() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  document.getElementById("resultsModal").classList.remove("open");
+  document.getElementById("resultsModal").setAttribute("aria-hidden", "true");
+}
+
+function startCountdownTicker() {
+  const timerEl = document.getElementById("countdownTimer");
+  const tagEl = document.getElementById("countdownTag");
+  const titleEl = document.getElementById("countdownTitle");
+  const subEl = document.getElementById("countdownSub");
+  const btnEl = document.getElementById("btnOpenResults");
+
+  function tick() {
+    const diff = RESULTS_TARGET_MS - Date.now();
+    const anyResolved = state.markets.some((m) => m.resolved);
+
+    if (diff <= 0 || anyResolved) {
+      timerEl.textContent = "00:00:00";
+      timerEl.style.color = "#10b981";
+      tagEl.textContent = "¡RESULTADOS DISPONIBLES!";
+      tagEl.className = "tag tag-yes";
+      titleEl.textContent = "Llegó la hora de la verdad — Resultados de la Quiniela";
+      subEl.textContent = "Revisa cuánto ganó cada participante en el intercambio navideño.";
+      btnEl.hidden = false;
+
+      if (document.getElementById("resultsModal").classList.contains("open")) {
+        renderResultsModal();
+      } else if (!sessionStorage.getItem(RESULTS_AUTO_SHOWN_KEY) && getLockedTrader()) {
+        sessionStorage.setItem(RESULTS_AUTO_SHOWN_KEY, "1");
+        openResultsModal();
+      }
+      return;
+    }
+
+    const totalSec = Math.floor(diff / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hrs = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+
+    timerEl.textContent = days > 0
+      ? `${days}d ${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+      : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+  }
+
+  tick();
+  setInterval(tick, 1000);
 }
