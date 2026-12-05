@@ -12,6 +12,7 @@ export const DEFAULT_FRIENDS = Object.freeze([
   "Emmanuel",
   "Yetla",
   "Mati",
+  "Ale",
 ]);
 
 const AVATAR_COLORS = Object.freeze([
