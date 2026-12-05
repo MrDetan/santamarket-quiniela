@@ -1525,6 +1525,23 @@ body {
   font-size: 12px;
 }
 
+.site-footer {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 20px 20px 38px;
+  border-top: 1px solid rgba(36, 48, 71, 0.6);
+  display: flex;
+  justify-content: center;
+}
+
+.site-footer .btn {
+  opacity: 0.72;
+}
+
+.site-footer .btn:hover {
+  opacity: 1;
+}
+
 @media (max-width: 600px) {
   .podium-grid {
     grid-template-columns: 1fr;

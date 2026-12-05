@@ -281,6 +281,10 @@
     </section>
   </main>
 
+  <footer class="site-footer">
+    <button class="btn btn-ghost btn-sm" id="btnFooterResolve">Resolver</button>
+  </footer>
+
   <!-- MODAL: MARKET DETAIL & TRADE -->
   <div class="modal-backdrop" id="marketModal" aria-hidden="true">
     <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modalMarketTitle">
@@ -524,6 +528,22 @@
         <h4 style="margin:0 0 8px;font-size:13px;color:var(--text-muted);">Parejas reveladas del intercambio</h4>
         <div class="results-pairs-grid" id="resultsPairsGrid"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN PASSWORD -->
+  <div class="modal-backdrop" id="adminAuthModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="adminAuthTitle">
+      <button class="modal-close" id="closeAdminAuthModal" aria-label="Cerrar">✕</button>
+      <h2 id="adminAuthTitle" style="margin:0 0 6px;font-size:18px;">Acceso de Administrador</h2>
+      <p class="muted" style="margin:0 0 14px;">Ingresa tu contraseña para revelar las parejas y liquidar la quiniela.</p>
+      <form id="adminAuthForm">
+        <div class="form-group">
+          <label for="adminPasswordInput">Contraseña</label>
+          <input id="adminPasswordInput" type="password" placeholder="••••••••" autocomplete="off" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Desbloquear Resolver</button>
+      </form>
     </div>
   </div>
 

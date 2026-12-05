@@ -83,6 +83,7 @@ const STORAGE_KEY = "santamarket_state_v5";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
 const RESULTS_TARGET_MS = new Date("2026-12-06T22:00:00-07:00").getTime();
 const RESULTS_AUTO_SHOWN_KEY = "santamarket_results_shown_v4";
+const ADMIN_PASS_SHA256 = "c909df496a0ae6f1b006e8e9048d61398d2c9ac8db6acd1417bc0ba3a6406b6b";
 let lockedTraderMemory = null;
 
 let state = loadInitialState();
@@ -1138,10 +1139,17 @@ function updateTicketCalculations() {
 // ----------------------------------------------------------------------------
 // Modales de Configuración, Resolución y Sincronización
 // ----------------------------------------------------------------------------
-function openSetupModal() {
+function openSetupModal(defaultTab = "group") {
   document.getElementById("friendsListInput").value = state.friends.join("\n");
   document.getElementById("initialBalanceInput").value = state.initialBalance;
   document.getElementById("liquidityInput").value = state.liquidity;
+
+  const showGroupTab = isLocalHost && defaultTab !== "resolveOnly";
+  const groupTabBtn = document.querySelector('.setup-tab[data-stab="group"]');
+  if (groupTabBtn) groupTabBtn.hidden = !showGroupTab;
+  const activeTab = defaultTab === "resolveOnly" || defaultTab === "resolve" ? "resolve" : "group";
+  document.querySelectorAll(".setup-tab").forEach((t) => t.classList.toggle("active", t.dataset.stab === activeTab));
+  document.querySelectorAll(".setup-pane").forEach((p) => p.classList.toggle("active", p.id === `stab-${activeTab}`));
 
   const resolveList = document.getElementById("resolveList");
   resolveList.innerHTML = state.friends
@@ -1214,6 +1222,7 @@ function resolveAllMarkets() {
   saveState();
   closeSetupModal();
   renderAll();
+  openResultsModal();
   showToast("¡Intercambio resuelto! Se pagaron todas las apuestas ganadoras.");
 }
 
@@ -1335,8 +1344,44 @@ function initEvents() {
     executeTrade(currentModalMarketId, tradeSide, tradeMode, val);
   });
 
+  // Modal Admin Password (botón Resolver en footer)
+  document.getElementById("btnFooterResolve").addEventListener("click", () => {
+    document.getElementById("adminPasswordInput").value = "";
+    document.getElementById("adminAuthModal").classList.add("open");
+    document.getElementById("adminAuthModal").setAttribute("aria-hidden", "false");
+    setTimeout(() => document.getElementById("adminPasswordInput").focus(), 50);
+  });
+
+  const closeAdminAuth = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    document.getElementById("adminAuthModal").classList.remove("open");
+    document.getElementById("adminAuthModal").setAttribute("aria-hidden", "true");
+  };
+
+  document.getElementById("closeAdminAuthModal").addEventListener("click", closeAdminAuth);
+  document.getElementById("adminAuthModal").addEventListener("click", (e) => {
+    if (e.target.id === "adminAuthModal") closeAdminAuth();
+  });
+
+  document.getElementById("adminAuthForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pwd = document.getElementById("adminPasswordInput").value;
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pwd));
+    const hex = Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    if (hex !== ADMIN_PASS_SHA256) {
+      showToast("Contraseña incorrecta.", true);
+      return;
+    }
+    closeAdminAuth();
+    openSetupModal("resolveOnly");
+  });
+
   // Modal Setup
-  document.getElementById("btnSetup").addEventListener("click", openSetupModal);
+  document.getElementById("btnSetup").addEventListener("click", () => openSetupModal("group"));
   document.getElementById("closeSetupModal").addEventListener("click", closeSetupModal);
   document.getElementById("setupModal").addEventListener("click", (e) => {
     if (e.target.id === "setupModal") closeSetupModal();
