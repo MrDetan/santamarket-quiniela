@@ -348,14 +348,9 @@ async function executeTrade(marketId, side, mode, rawInput) {
     saveState(false);
     showToast(txRes.message);
   } catch (err) {
-    console.warn("Transacción en Firestore falló, aplicando en modo local:", err);
-    const localRes = applyTradeToState(state, traderName, marketId, side, mode, rawInput);
-    if (!localRes.ok) {
-      showToast(localRes.error, true);
-      return false;
-    }
-    saveState(false);
-    showToast(localRes.message);
+    console.error("Transacción en Firestore falló:", err);
+    showToast("No se pudo guardar en la nube. Recarga la página e intenta de nuevo.", true);
+    return false;
   } finally {
     if (execBtn) execBtn.disabled = false;
   }
