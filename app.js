@@ -24,7 +24,10 @@ function buildCloudPayload(st) {
     friends: st.friends,
     initialBalance: st.initialBalance,
     liquidity: st.liquidity,
-    markets: st.markets,
+    markets: (st.markets || []).map((m) => ({
+      ...m,
+      history: Array.isArray(m.history) ? m.history.slice(-120) : [],
+    })),
     users: st.users,
     trades: (st.trades || []).slice(0, 450),
     updatedAt: Date.now(),
@@ -1207,7 +1210,7 @@ function closeSetupModal() {
   document.getElementById("setupModal").setAttribute("aria-hidden", "true");
 }
 
-function resolveAllMarkets() {
+async function resolveAllMarkets() {
   const selects = document.querySelectorAll("[data-resolve-giver]");
   const assignments = {};
   for (const sel of selects) {
@@ -1224,30 +1227,48 @@ function resolveAllMarkets() {
     return;
   }
 
-  // Resolver mercados y pagar $1 por acción ganadora
-  state.markets.forEach((m) => {
-    if (m.resolved) return;
-    const winnerSide = assignments[m.giver] === m.receiver ? "YES" : "NO";
-    m.resolved = winnerSide;
-    m.history.push({ t: Date.now(), p: winnerSide === "YES" ? 1 : 0 });
+  const resolveBtn = document.getElementById("btnResolveMarkets");
+  if (resolveBtn) resolveBtn.disabled = true;
 
-    Object.values(state.users).forEach((u) => {
-      const pos = u.positions[m.id];
-      if (!pos) return;
-      const winningShares = winnerSide === "YES" ? pos.yesShares : pos.noShares;
-      if (winningShares > 0) {
-        u.cash = Number((u.cash + winningShares * 1).toFixed(2));
-      }
-      pos.yesShares = 0;
-      pos.noShares = 0;
+  try {
+    const txRes = await SantaCloud.transact((remoteState) => {
+      remoteState.markets.forEach((m) => {
+        if (m.resolved) return;
+        const winnerSide = assignments[m.giver] === m.receiver ? "YES" : "NO";
+        m.resolved = winnerSide;
+        if (!Array.isArray(m.history)) m.history = [];
+        m.history.push({ t: Date.now(), p: winnerSide === "YES" ? 1 : 0 });
+
+        Object.values(remoteState.users).forEach((u) => {
+          const pos = u.positions?.[m.id];
+          if (!pos) return;
+          const winningShares = winnerSide === "YES" ? pos.yesShares : pos.noShares;
+          if (winningShares > 0) {
+            u.cash = Number((u.cash + winningShares * 1).toFixed(2));
+          }
+          pos.yesShares = 0;
+          pos.noShares = 0;
+        });
+      });
+      return { ok: true, message: "¡Intercambio resuelto! Se pagaron todas las apuestas ganadoras." };
     });
-  });
 
-  saveState();
-  closeSetupModal();
-  renderAll();
-  openResultsModal();
-  showToast("¡Intercambio resuelto! Se pagaron todas las apuestas ganadoras.");
+    if (!txRes.ok) {
+      showToast(txRes.error || "No se pudo resolver.", true);
+      return;
+    }
+    state = { ...txRes.state, activeTrader: state.activeTrader };
+    saveState(false);
+    closeSetupModal();
+    renderAll();
+    openResultsModal();
+    showToast(txRes.message);
+  } catch (err) {
+    console.error("Error al resolver en Firestore:", err);
+    showToast("No se pudo guardar la resolución en la nube. Intenta de nuevo.", true);
+  } finally {
+    if (resolveBtn) resolveBtn.disabled = false;
+  }
 }
 
 // ----------------------------------------------------------------------------
