@@ -16,7 +16,7 @@ const firebaseConfig = Object.freeze({
 
 const fbApp = initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
-const roomRef = doc(db, "rooms", "santamarket-2026-v2");
+const roomRef = doc(db, "rooms", "santamarket-2026");
 
 function buildCloudPayload(st) {
   return {
