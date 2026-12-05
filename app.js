@@ -133,8 +133,8 @@ function loadInitialState() {
     console.warn("Error leyendo localStorage:", e);
   }
 
-  // 3. Estado inicial limpio: $50 pesos por persona, liquidez $50 y acciones SÍ a 10¢
-  return createFreshState(DEFAULT_FRIENDS, 50, 50, false);
+  // 3. Estado inicial limpio: $100 pesos por persona, liquidez $100 y probabilidad justa 1/6
+  return createFreshState(DEFAULT_FRIENDS, 100, 100, false);
 }
 
 function saveState(pushToCloud = true) {
@@ -1430,8 +1430,8 @@ function initEvents() {
       showToast("Agrega al menos 3 amigos distintos.", true);
       return;
     }
-    const bal = Math.max(10, Number(document.getElementById("initialBalanceInput").value) || 50);
-    const liq = Math.max(10, Number(document.getElementById("liquidityInput").value) || 50);
+    const bal = Math.max(10, Number(document.getElementById("initialBalanceInput").value) || 100);
+    const liq = Math.max(10, Number(document.getElementById("liquidityInput").value) || 100);
     state = createFreshState(unique, bal, liq, false);
     lockedTraderMemory = null;
     localStorage.removeItem(LOCKED_TRADER_KEY);
@@ -1442,13 +1442,13 @@ function initEvents() {
   });
 
   document.getElementById("btnResetDemo").addEventListener("click", () => {
-    state = createFreshState(DEFAULT_FRIENDS, 50, 50, false);
+    state = createFreshState(DEFAULT_FRIENDS, 100, 100, false);
     lockedTraderMemory = null;
     localStorage.removeItem(LOCKED_TRADER_KEY);
     saveState();
     closeSetupModal();
     renderAll();
-    showToast("Se reinició la quiniela con $50 por persona.");
+    showToast("Se reinició la quiniela con $100 por persona.");
   });
 
   document.getElementById("btnResolveMarkets").addEventListener("click", resolveAllMarkets);

@@ -38,8 +38,8 @@ export function getInitials(name) {
 
 export function createFreshState(
   friends = DEFAULT_FRIENDS,
-  initialBalance = 50,
-  liquidity = 50,
+  initialBalance = 100,
+  liquidity = 100,
   withDemoActivity = false
 ) {
   const cleanFriends = friends
