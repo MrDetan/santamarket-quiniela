@@ -4,7 +4,7 @@
 // o usar el botón "Grupo / Resolver" directamente desde la página web.
 // ============================================================================
 
-const DEFAULT_FRIENDS = [
+export const DEFAULT_FRIENDS = Object.freeze([
   "Ramsses",
   "Chaomera",
   "Dino",
@@ -12,9 +12,9 @@ const DEFAULT_FRIENDS = [
   "Emmanuel",
   "Yetla",
   "Mati",
-];
+]);
 
-const AVATAR_COLORS = [
+const AVATAR_COLORS = Object.freeze([
   "#2563eb",
   "#10b981",
   "#f59e0b",
@@ -25,9 +25,9 @@ const AVATAR_COLORS = [
   "#84cc16",
   "#f97316",
   "#14b8a6",
-];
+]);
 
-function getInitials(name) {
+export function getInitials(name) {
   return name
     .trim()
     .split(/\s+/)
@@ -36,7 +36,7 @@ function getInitials(name) {
     .join("");
 }
 
-function createFreshState(
+export function createFreshState(
   friends = DEFAULT_FRIENDS,
   initialBalance = 50,
   liquidity = 50,

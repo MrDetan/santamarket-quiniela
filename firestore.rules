@@ -10,14 +10,14 @@ service cloud.firestore {
     // Collection: rooms
     // Document ID: santamarket-2026 (single shared room for the 7-person Secret Santa market)
     // Fields:
-    //   - version: int (required, >= 1) - schema version
-    //   - friends: list (required, size 3..20) - participant display names
-    //   - initialBalance: number (required, > 0) - starting cash per participant
-    //   - liquidity: number (required, > 0) - AMM pool liquidity parameter
-    //   - markets: list (required, size <= 400) - prediction market objects
+    //   - version: int (required, >= 1, <= 1000, immutable) - schema version
+    //   - friends: list (required, size 3..20, immutable) - participant display names
+    //   - initialBalance: number (required, > 0, <= 1000000, immutable) - starting cash per participant
+    //   - liquidity: number (required, > 0, <= 1000000, immutable) - AMM pool liquidity parameter
+    //   - markets: list (required, size <= 400, size immutable) - prediction market objects
     //   - users: map (required, size <= 25) - participant balances and positions keyed by name
     //   - trades: list (required, size <= 500) - recent trade history entries
-    //   - updatedAt: number | timestamp (required) - last sync timestamp (epoch ms or Firestore timestamp)
+    //   - updatedAt: number (required, > 0, strictly increasing on update) - last sync timestamp (epoch ms Date.now())
     //
     // ===============================================================
 
@@ -41,8 +41,8 @@ service cloud.firestore {
       return val is list && val.size() >= minSize && val.size() <= maxSize;
     }
 
-    function isValidTimestampOrEpoch(val) {
-      return (val is number && val > 0) || val is timestamp;
+    function isValidEpochMs(val) {
+      return val is number && val > 0;
     }
 
     // ===============================================================
@@ -77,7 +77,16 @@ service cloud.firestore {
              data.users is map &&
              data.users.size() <= 25 &&
              isValidList(data.trades, 0, 500) &&
-             isValidTimestampOrEpoch(data.updatedAt);
+             isValidEpochMs(data.updatedAt);
+    }
+
+    function isImmutableRoomConfig(newData, oldData) {
+      return newData.version == oldData.version &&
+             newData.friends == oldData.friends &&
+             newData.initialBalance == oldData.initialBalance &&
+             newData.liquidity == oldData.liquidity &&
+             newData.markets.size() == oldData.markets.size() &&
+             newData.updatedAt > oldData.updatedAt;
     }
 
     // ===============================================================
@@ -91,7 +100,9 @@ service cloud.firestore {
 
       // Allow create and update only for the shared room with strict schema, type, and size bounds
       allow create: if isTargetRoom(roomId) && isValidRoomState(request.resource.data);
-      allow update: if isTargetRoom(roomId) && isValidRoomState(request.resource.data);
+      allow update: if isTargetRoom(roomId) &&
+                       isValidRoomState(request.resource.data) &&
+                       isImmutableRoomConfig(request.resource.data, resource.data);
 
       // Never allow deleting the shared room from the client
       allow delete: if false;

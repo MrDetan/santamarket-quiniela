@@ -1,9 +1,67 @@
 // ============================================================================
-// SantaMarket — Aplicación Principal (AMM + Gráficos + UI estilo Polymarket)
+// SantaMarket — Módulo privado (sin variables globales expuestas en consola)
 // ============================================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+import { DEFAULT_FRIENDS, getInitials, createFreshState } from "./data.js";
+
+const firebaseConfig = Object.freeze({
+  projectId: "santamarket-quiniela-2026",
+  appId: "1:1744436139:web:acea91665b265cf92170ee",
+  storageBucket: "santamarket-quiniela-2026.firebasestorage.app",
+  apiKey: "AIzaSyBAlRZFgZiMVT4qpCyCiSK-cwBaMwC1bGs",
+  authDomain: "santamarket-quiniela-2026.firebaseapp.com",
+  messagingSenderId: "1744436139",
+});
+
+const fbApp = initializeApp(firebaseConfig);
+const db = getFirestore(fbApp);
+const roomRef = doc(db, "rooms", "santamarket-2026");
+
+const SantaCloud = {
+  async save(st) {
+    const payload = {
+      version: st.version || 1,
+      friends: st.friends,
+      initialBalance: st.initialBalance,
+      liquidity: st.liquidity,
+      markets: st.markets,
+      users: st.users,
+      trades: (st.trades || []).slice(0, 450),
+      updatedAt: Date.now(),
+    };
+    await setDoc(roomRef, payload);
+  },
+  subscribe(onRemote, getFallbackState) {
+    return onSnapshot(
+      roomRef,
+      async (snap) => {
+        const badge = document.getElementById("liveSyncBadge");
+        if (badge) {
+          badge.textContent = "● En vivo";
+          badge.style.color = "#10b981";
+        }
+        if (!snap.exists()) {
+          await this.save(getFallbackState());
+          return;
+        }
+        onRemote(snap.data());
+      },
+      (err) => {
+        console.warn("Firestore sync error:", err);
+        const badge = document.getElementById("liveSyncBadge");
+        if (badge) {
+          badge.textContent = "● Modo local";
+          badge.style.color = "#f59e0b";
+        }
+      }
+    );
+  },
+};
 
 const STORAGE_KEY = "santamarket_state_v4";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
+let lockedTraderMemory = null;
 
 let state = loadInitialState();
 let currentView = "markets";
@@ -62,8 +120,8 @@ function saveState(pushToCloud = true) {
   } catch (e) {
     console.warn("No se pudo guardar en localStorage:", e);
   }
-  if (pushToCloud && window.SantaCloud && typeof window.SantaCloud.save === "function") {
-    window.SantaCloud.save(state).catch((err) => {
+  if (pushToCloud) {
+    SantaCloud.save(state).catch((err) => {
       console.warn("Error al sincronizar con Firestore:", err);
     });
   }
@@ -353,9 +411,15 @@ function renderAll() {
 }
 
 function getLockedTrader() {
+  if (lockedTraderMemory && state.friends.includes(lockedTraderMemory)) {
+    return lockedTraderMemory;
+  }
   try {
     const locked = localStorage.getItem(LOCKED_TRADER_KEY);
-    if (locked && state.friends.includes(locked)) return locked;
+    if (locked && state.friends.includes(locked)) {
+      lockedTraderMemory = locked;
+      return locked;
+    }
   } catch {}
   return null;
 }
@@ -1308,6 +1372,7 @@ function initEvents() {
     if (!name) return;
 
     state.activeTrader = name;
+    lockedTraderMemory = name;
     localStorage.setItem(LOCKED_TRADER_KEY, name);
     const u = state.users[name];
 
@@ -1351,12 +1416,9 @@ function openWelcomeModal() {
   document.getElementById("welcomeModal").setAttribute("aria-hidden", "false");
 }
 
-// Inicialización + Sincronización en Vivo con Cloud Firestore
-let cloudSubscribed = false;
-window.initCloudSync = function initCloudSync() {
-  if (cloudSubscribed || !window.SantaCloud) return;
-  cloudSubscribed = true;
-  window.SantaCloud.subscribe(
+// Inicialización + Sincronización en Vivo con Cloud Firestore (privado en módulo)
+function initCloudSync() {
+  SantaCloud.subscribe(
     (remote) => {
       if (!remote || !Array.isArray(remote.markets) || !remote.users) return;
       const locked = getLockedTrader();
@@ -1373,7 +1435,17 @@ window.initCloudSync = function initCloudSync() {
     },
     () => state
   );
-};
+}
+
+// Revertir si alguien intenta alterar localStorage desde otra pestaña/consola
+window.addEventListener("storage", (e) => {
+  if (e.key === LOCKED_TRADER_KEY && lockedTraderMemory) {
+    localStorage.setItem(LOCKED_TRADER_KEY, lockedTraderMemory);
+  }
+  if (e.key === STORAGE_KEY) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+});
 
 const isLocalHost =
   window.location.hostname === "localhost" ||
@@ -1387,7 +1459,7 @@ if (isLocalHost) {
 
 initEvents();
 renderAll();
-window.initCloudSync();
+initCloudSync();
 if (!getLockedTrader()) {
   openWelcomeModal();
 }
