@@ -231,6 +231,9 @@ function applyTradeToState(targetState, traderName, marketId, side, mode, rawInp
   const user = targetState.users[traderName];
   if (!m || !user) return { ok: false, error: "Mercado o usuario no encontrado." };
   if (m.resolved) return { ok: false, error: "Este mercado ya fue resuelto." };
+  if (m.giver === traderName) {
+    return { ok: false, error: "No puedes apostar en tus propias parejas porque tú ya sabes a quién le regalas." };
+  }
 
   if (!user.positions) user.positions = {};
   if (!user.positions[m.id]) {
@@ -705,8 +708,11 @@ function renderMarketsGrid() {
       const gColor = getUserColor(m.giver);
       const rColor = getUserColor(m.receiver);
 
+      const isOwnGiver = m.giver === state.activeTrader;
       const statusBadge = m.resolved
         ? `<span class="tag ${m.resolved === "YES" ? "tag-yes" : "tag-no"}">Resuelto: ${m.resolved === "YES" ? "SÍ" : "NO"}</span>`
+        : isOwnGiver
+        ? `<span class="tag tag-gold">Tu pareja (bloqueado)</span>`
         : `<span class="mono">Vol ${fmtMoney(m.volume)}</span>`;
 
       return `
@@ -730,11 +736,11 @@ function renderMarketsGrid() {
           </div>
 
           <div class="market-quick-actions">
-            <button type="button" class="quick-trade-btn yes" data-action="quick-yes" data-id="${escapeHtml(m.id)}" ${m.resolved ? "disabled" : ""}>
+            <button type="button" class="quick-trade-btn yes" data-action="quick-yes" data-id="${escapeHtml(m.id)}" ${(m.resolved || isOwnGiver) ? "disabled" : ""}>
               <span>SÍ</span>
               <span class="mono">${yesCents}¢</span>
             </button>
-            <button type="button" class="quick-trade-btn no" data-action="quick-no" data-id="${escapeHtml(m.id)}" ${m.resolved ? "disabled" : ""}>
+            <button type="button" class="quick-trade-btn no" data-action="quick-no" data-id="${escapeHtml(m.id)}" ${(m.resolved || isOwnGiver) ? "disabled" : ""}>
               <span>NO</span>
               <span class="mono">${noCents}¢</span>
             </button>
@@ -1071,6 +1077,11 @@ function updateTicketCalculations() {
 
   const warnEl = document.getElementById("ticketWarning");
   const execBtn = document.getElementById("executeTradeBtn");
+  const isOwnGiver = m.giver === user.name;
+
+  document.querySelectorAll("#quickAmounts .quick-btn[data-add]").forEach((btn) => {
+    btn.textContent = tradeMode === "buy" ? `+$${btn.dataset.add}` : `+${btn.dataset.add}`;
+  });
 
   if (tradeMode === "buy") {
     document.getElementById("tradeAmountLabel").textContent = "Monto a apostar ($)";
@@ -1088,9 +1099,10 @@ function updateTicketCalculations() {
     document.getElementById("summaryReturn").textContent = `${fmtMoney(sim.payout)} (+${profitPct.toFixed(0)}%)`;
     document.getElementById("summaryImpact").textContent = `${impact >= 0 ? "+" : ""}${impact.toFixed(1)}%`;
 
-    const invalid = m.resolved || rawVal <= 0 || rawVal > user.cash + 0.001;
-    warnEl.hidden = !m.resolved && rawVal <= user.cash + 0.001;
+    const invalid = m.resolved || isOwnGiver || rawVal <= 0 || rawVal > user.cash + 0.001;
+    warnEl.hidden = !m.resolved && !isOwnGiver && rawVal <= user.cash + 0.001;
     if (m.resolved) warnEl.textContent = "Este mercado ya fue resuelto.";
+    else if (isOwnGiver) warnEl.textContent = "No puedes apostar en tus propias parejas porque ya sabes a quién le regalas.";
     else if (rawVal > user.cash + 0.001) warnEl.textContent = "Tu saldo disponible no es suficiente.";
 
     execBtn.disabled = invalid;
@@ -1111,9 +1123,10 @@ function updateTicketCalculations() {
     document.getElementById("summaryReturn").textContent = fmtMoney(sim.proceeds);
     document.getElementById("summaryImpact").textContent = `${impact >= 0 ? "+" : ""}${impact.toFixed(1)}%`;
 
-    const invalid = m.resolved || rawVal <= 0 || rawVal > ownedShares + 0.01;
-    warnEl.hidden = !m.resolved && rawVal <= ownedShares + 0.01;
+    const invalid = m.resolved || isOwnGiver || rawVal <= 0 || rawVal > ownedShares + 0.01;
+    warnEl.hidden = !m.resolved && !isOwnGiver && rawVal <= ownedShares + 0.01;
     if (m.resolved) warnEl.textContent = "Este mercado ya fue resuelto.";
+    else if (isOwnGiver) warnEl.textContent = "No puedes operar en tus propias parejas.";
     else if (rawVal > ownedShares + 0.01) warnEl.textContent = "No tienes tantas acciones de este lado.";
 
     execBtn.disabled = invalid;
@@ -1305,7 +1318,7 @@ function initEvents() {
 
       if (btn.dataset.max) {
         if (tradeMode === "buy") {
-          input.value = Math.floor(user.cash);
+          input.value = Number(user.cash.toFixed(2));
         } else {
           const pos = user.positions[m.id] || { yesShares: 0, noShares: 0 };
           input.value = (tradeSide === "YES" ? pos.yesShares : pos.noShares).toFixed(2);
@@ -1351,6 +1364,7 @@ function initEvents() {
     const bal = Math.max(10, Number(document.getElementById("initialBalanceInput").value) || 50);
     const liq = Math.max(10, Number(document.getElementById("liquidityInput").value) || 50);
     state = createFreshState(unique, bal, liq, false);
+    lockedTraderMemory = null;
     localStorage.removeItem(LOCKED_TRADER_KEY);
     saveState();
     closeSetupModal();
@@ -1360,6 +1374,7 @@ function initEvents() {
 
   document.getElementById("btnResetDemo").addEventListener("click", () => {
     state = createFreshState(DEFAULT_FRIENDS, 50, 50, false);
+    lockedTraderMemory = null;
     localStorage.removeItem(LOCKED_TRADER_KEY);
     saveState();
     closeSetupModal();
