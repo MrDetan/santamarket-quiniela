@@ -604,11 +604,13 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .avatar-pair {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .avatar {
@@ -1376,7 +1378,7 @@ body {
 
 .welcome-friends-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 8px;
 }
 
