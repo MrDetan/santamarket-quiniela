@@ -1367,10 +1367,15 @@ body {
   margin-top: 2px;
 }
 
-.how-step strong {
+.how-step > div > strong {
   display: block;
   font-size: 13px;
   margin-bottom: 2px;
+}
+
+.how-step p strong {
+  display: inline;
+  color: var(--text);
 }
 
 .how-step p {
