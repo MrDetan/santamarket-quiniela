@@ -81,7 +81,7 @@ const SantaCloud = {
 
 const STORAGE_KEY = "santamarket_state_v5";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
-const RESULTS_TARGET_MS = new Date("2026-12-06T22:00:00-07:00").getTime();
+const RESULTS_TARGET_MS = new Date("2026-12-06T21:00:00-07:00").getTime();
 const RESULTS_AUTO_SHOWN_KEY = "santamarket_results_shown_v4";
 const ADMIN_PASS_SHA256 = "c909df496a0ae6f1b006e8e9048d61398d2c9ac8db6acd1417bc0ba3a6406b6b";
 let lockedTraderMemory = null;
@@ -1604,7 +1604,7 @@ function renderResultsModal() {
   const anyResolved = state.markets.some((m) => m.resolved);
   document.getElementById("resultsStatusTag").textContent = anyResolved
     ? "RESULTADOS FINALES LIQUIDADOS"
-    : "POSICIONES AL CIERRE (10:00 PM)";
+    : "POSICIONES AL CIERRE (9:00 PM)";
   document.getElementById("resultsSubtitle").textContent = anyResolved
     ? "Las parejas ya fueron reveladas y todas las acciones ganadoras pagaron $1.00."
     : "Aún faltan por confirmar las parejas reales; aquí está cuánto lleva ganado cada quien hasta ahora.";
