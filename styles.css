@@ -1553,12 +1553,31 @@ body {
   border-left-color: var(--no);
 }
 
-/* Responsive */
-@media (max-width: 960px) {
+/* Responsive — Tablet y Teléfonos */
+@media (max-width: 1024px) {
+  .navbar-inner {
+    gap: 10px 12px;
+  }
+
+  .search-wrap {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
   .hero-grid,
   .leaderboard-grid,
   .market-detail-layout {
     grid-template-columns: 1fr;
+  }
+
+  .subnav-inner {
+    padding: 0 14px;
+    scrollbar-width: none;
+  }
+
+  .subnav-inner::-webkit-scrollbar {
+    display: none;
   }
 
   .market-stats-strip {
@@ -1566,14 +1585,179 @@ body {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .navbar-inner {
     padding: 10px 14px;
   }
-  .portfolio-pill {
-    display: none;
+
+  .nav-actions {
+    width: 100%;
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
   }
-  .form-row {
+
+  .trader-picker {
+    justify-content: space-between;
+    padding: 6px 10px;
+  }
+
+  .portfolio-pill {
+    grid-column: 1 / -1;
+    justify-content: space-around;
+    padding: 8px 12px;
+  }
+
+  .container {
+    padding: 14px 12px 72px;
+  }
+
+  .tab {
+    padding: 12px 10px;
+    font-size: 13px;
+  }
+
+  .countdown-banner {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .countdown-right {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .countdown-timer {
+    font-size: 17px;
+    padding: 6px 10px;
+  }
+
+  .featured-card,
+  .overview-chart-card,
+  .chart-card,
+  .matrix-card {
+    padding: 14px;
+  }
+
+  .featured-header h1 {
+    font-size: 17px;
+  }
+
+  .featured-prob {
+    font-size: 24px;
+  }
+
+  .featured-chart-wrap {
+    height: 150px;
+  }
+
+  .overview-chart-wrap {
+    height: 210px;
+  }
+
+  .featured-cta {
+    width: 100%;
+  }
+
+  .featured-cta .btn {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  .filter-bar {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .filter-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .filter-group select {
+    flex: 1;
+    max-width: 62%;
+    min-height: 38px;
+    font-size: 16px;
+  }
+
+  .filter-pills {
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .pill-btn {
+    padding: 7px 14px;
+    white-space: nowrap;
+  }
+
+  .markets-grid {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .quick-trade-btn,
+  .outcome-btn,
+  .quick-btn,
+  .btn {
+    min-height: 42px;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .modal {
+    padding: 18px 14px;
+    border-radius: 16px 16px 12px 12px;
+    max-height: 92dvh;
+  }
+
+  .detail-header h2 {
+    font-size: 18px;
+  }
+
+  .detail-prob {
+    font-size: 28px;
+  }
+
+  .detail-chart-wrap {
+    height: 185px;
+    padding: 8px;
+  }
+
+  .amount-input-wrap input,
+  .trader-picker select,
+  .search-wrap input,
+  .form-group input,
+  .form-group textarea {
+    font-size: 16px;
+  }
+
+  .matrix-cell {
+    padding: 8px 6px;
+    font-size: 12px;
+    min-width: 52px;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 10px 10px;
+    font-size: 12.5px;
+  }
+
+  .form-row,
+  .podium-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .toast-container {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
   }
 }
