@@ -85,10 +85,12 @@ const SantaCloud = {
 const STORAGE_KEY = "santamarket_state_v5";
 const BACKUP_STORAGE_KEY = "santamarket_backups_v1";
 const LOCKED_TRADER_KEY = "santamarket_locked_trader_v4";
+const LOCKED_RECIPIENT_KEY = "santamarket_locked_recipient_v4";
 const RESULTS_TARGET_MS = new Date("2026-12-06T21:00:00-07:00").getTime();
 const RESULTS_AUTO_SHOWN_KEY = "santamarket_results_shown_v4";
 const ADMIN_PASS_SHA256 = "c909df496a0ae6f1b006e8e9048d61398d2c9ac8db6acd1417bc0ba3a6406b6b";
 let lockedTraderMemory = null;
+let lockedRecipientMemory = null;
 
 let state = loadInitialState();
 let currentView = "markets";
@@ -231,13 +233,40 @@ function calcSellSimulation(m, side, sharesToSell) {
   return { proceeds, avgPrice, newProb, newYes, newNo };
 }
 
+function getLockedRecipient() {
+  if (lockedRecipientMemory && state.friends.includes(lockedRecipientMemory)) {
+    return lockedRecipientMemory;
+  }
+  try {
+    const rec = localStorage.getItem(LOCKED_RECIPIENT_KEY);
+    if (rec && state.friends.includes(rec)) {
+      lockedRecipientMemory = rec;
+      return rec;
+    }
+  } catch {}
+  return null;
+}
+
+function getMarketBlockReason(m, traderName) {
+  if (!m || !traderName) return null;
+  if (m.giver === traderName) {
+    return "No puedes apostar en tus propias parejas porque ya sabes a quién le regalas.";
+  }
+  const rec = traderName === state.activeTrader ? getLockedRecipient() : null;
+  if (rec && m.receiver === rec) {
+    return "No puedes apostar en quién le regala a tu persona porque ya sabes que eres tú.";
+  }
+  return null;
+}
+
 function applyTradeToState(targetState, traderName, marketId, side, mode, rawInput) {
   const m = targetState.markets.find((x) => x.id === marketId);
   const user = targetState.users[traderName];
   if (!m || !user) return { ok: false, error: "Mercado o usuario no encontrado." };
   if (m.resolved) return { ok: false, error: "Este mercado ya fue resuelto." };
-  if (m.giver === traderName) {
-    return { ok: false, error: "No puedes apostar en tus propias parejas porque tú ya sabes a quién le regalas." };
+  const blockReason = getMarketBlockReason(m, traderName);
+  if (blockReason) {
+    return { ok: false, error: blockReason };
   }
 
   if (!user.positions) user.positions = {};
@@ -723,11 +752,12 @@ function renderMarketsGrid() {
       const gColor = getUserColor(m.giver);
       const rColor = getUserColor(m.receiver);
 
-      const isOwnGiver = m.giver === state.activeTrader;
+      const blockReason = getMarketBlockReason(m, state.activeTrader);
+      const isBlocked = Boolean(blockReason);
       const statusBadge = m.resolved
         ? `<span class="tag ${m.resolved === "YES" ? "tag-yes" : "tag-no"}">Resuelto: ${m.resolved === "YES" ? "SÍ" : "NO"}</span>`
-        : isOwnGiver
-        ? `<span class="tag tag-gold">Tu pareja (bloqueado)</span>`
+        : isBlocked
+        ? `<span class="tag tag-gold">Bloqueado (ya sabes)</span>`
         : `<span class="mono">Vol ${fmtMoney(m.volume)}</span>`;
 
       return `
@@ -751,11 +781,11 @@ function renderMarketsGrid() {
           </div>
 
           <div class="market-quick-actions">
-            <button type="button" class="quick-trade-btn yes" data-action="quick-yes" data-id="${escapeHtml(m.id)}" ${(m.resolved || isOwnGiver) ? "disabled" : ""}>
+            <button type="button" class="quick-trade-btn yes" data-action="quick-yes" data-id="${escapeHtml(m.id)}" ${(m.resolved || isBlocked) ? "disabled" : ""}>
               <span>SÍ</span>
               <span class="mono">${yesCents}¢</span>
             </button>
-            <button type="button" class="quick-trade-btn no" data-action="quick-no" data-id="${escapeHtml(m.id)}" ${(m.resolved || isOwnGiver) ? "disabled" : ""}>
+            <button type="button" class="quick-trade-btn no" data-action="quick-no" data-id="${escapeHtml(m.id)}" ${(m.resolved || isBlocked) ? "disabled" : ""}>
               <span>NO</span>
               <span class="mono">${noCents}¢</span>
             </button>
@@ -1106,7 +1136,8 @@ function updateTicketCalculations() {
 
   const warnEl = document.getElementById("ticketWarning");
   const execBtn = document.getElementById("executeTradeBtn");
-  const isOwnGiver = m.giver === user.name;
+  const blockReason = getMarketBlockReason(m, user.name);
+  const isBlocked = Boolean(blockReason);
 
   document.querySelectorAll("#quickAmounts .quick-btn[data-add]").forEach((btn) => {
     btn.textContent = tradeMode === "buy" ? `+$${btn.dataset.add}` : `+${btn.dataset.add}`;
@@ -1128,10 +1159,10 @@ function updateTicketCalculations() {
     document.getElementById("summaryReturn").textContent = `${fmtMoney(sim.payout)} (+${profitPct.toFixed(0)}%)`;
     document.getElementById("summaryImpact").textContent = `${impact >= 0 ? "+" : ""}${impact.toFixed(1)}%`;
 
-    const invalid = m.resolved || isOwnGiver || rawVal <= 0 || rawVal > user.cash + 0.001;
-    warnEl.hidden = !m.resolved && !isOwnGiver && rawVal <= user.cash + 0.001;
+    const invalid = m.resolved || isBlocked || rawVal <= 0 || rawVal > user.cash + 0.001;
+    warnEl.hidden = !m.resolved && !isBlocked && rawVal <= user.cash + 0.001;
     if (m.resolved) warnEl.textContent = "Este mercado ya fue resuelto.";
-    else if (isOwnGiver) warnEl.textContent = "No puedes apostar en tus propias parejas porque ya sabes a quién le regalas.";
+    else if (isBlocked) warnEl.textContent = blockReason;
     else if (rawVal > user.cash + 0.001) warnEl.textContent = "Tu saldo disponible no es suficiente.";
 
     execBtn.disabled = invalid;
@@ -1152,10 +1183,10 @@ function updateTicketCalculations() {
     document.getElementById("summaryReturn").textContent = fmtMoney(sim.proceeds);
     document.getElementById("summaryImpact").textContent = `${impact >= 0 ? "+" : ""}${impact.toFixed(1)}%`;
 
-    const invalid = m.resolved || isOwnGiver || rawVal <= 0 || rawVal > ownedShares + 0.01;
-    warnEl.hidden = !m.resolved && !isOwnGiver && rawVal <= ownedShares + 0.01;
+    const invalid = m.resolved || isBlocked || rawVal <= 0 || rawVal > ownedShares + 0.01;
+    warnEl.hidden = !m.resolved && !isBlocked && rawVal <= ownedShares + 0.01;
     if (m.resolved) warnEl.textContent = "Este mercado ya fue resuelto.";
-    else if (isOwnGiver) warnEl.textContent = "No puedes operar en tus propias parejas.";
+    else if (isBlocked) warnEl.textContent = blockReason;
     else if (rawVal > ownedShares + 0.01) warnEl.textContent = "No tienes tantas acciones de este lado.";
 
     execBtn.disabled = invalid;
@@ -1456,7 +1487,9 @@ function initEvents() {
     const liq = Math.max(10, Number(document.getElementById("liquidityInput").value) || 100);
     state = createFreshState(unique, bal, liq, false);
     lockedTraderMemory = null;
+    lockedRecipientMemory = null;
     localStorage.removeItem(LOCKED_TRADER_KEY);
+    localStorage.removeItem(LOCKED_RECIPIENT_KEY);
     saveState();
     closeSetupModal();
     renderAll();
@@ -1466,7 +1499,9 @@ function initEvents() {
   document.getElementById("btnResetDemo").addEventListener("click", () => {
     state = createFreshState(DEFAULT_FRIENDS, 100, 100, false);
     lockedTraderMemory = null;
+    lockedRecipientMemory = null;
     localStorage.removeItem(LOCKED_TRADER_KEY);
+    localStorage.removeItem(LOCKED_RECIPIENT_KEY);
     saveState();
     closeSetupModal();
     renderAll();
@@ -1537,16 +1572,26 @@ function initEvents() {
 
   document.getElementById("btnWelcomeEnter").addEventListener("click", () => {
     const locked = getLockedTrader();
+    const lockedRec = getLockedRecipient();
     const selectedBtn = document.querySelector(".welcome-friend-btn.active");
     const name = locked || (selectedBtn ? selectedBtn.dataset.name : state.friends[0]);
+    const recSelect = document.getElementById("welcomeRecipientSelect");
+    const recipient = lockedRec || recSelect.value;
+
     if (!name) return;
+    if (!recipient || recipient === name) {
+      showToast("Selecciona a quién te tocó regalarle para bloquear esas apuestas.", true);
+      return;
+    }
 
     state.activeTrader = name;
     lockedTraderMemory = name;
+    lockedRecipientMemory = recipient;
     localStorage.setItem(LOCKED_TRADER_KEY, name);
+    localStorage.setItem(LOCKED_RECIPIENT_KEY, recipient);
     const u = state.users[name];
 
-    saveState();
+    saveState(false);
 
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -1554,8 +1599,22 @@ function initEvents() {
     document.getElementById("welcomeModal").classList.remove("open");
     document.getElementById("welcomeModal").setAttribute("aria-hidden", "true");
     renderAll();
-    showToast(`¡Bienvenido ${name}! Perfil guardado en este navegador con ${fmtMoney(u.cash)}.`);
+    showToast(`¡Bienvenido ${name}! Perfil guardado con ${fmtMoney(u.cash)}.`);
   });
+}
+
+function populateWelcomeRecipientSelect(giverName) {
+  const recSelect = document.getElementById("welcomeRecipientSelect");
+  const lockedRec = getLockedRecipient();
+  const options = ['<option value="">-- Elige a quién le regalas --</option>']
+    .concat(
+      state.friends
+        .filter((f) => f !== giverName)
+        .map((f) => `<option value="${escapeHtml(f)}" ${f === lockedRec ? "selected" : ""}>${escapeHtml(f)}</option>`)
+    )
+    .join("");
+  recSelect.innerHTML = options;
+  recSelect.disabled = Boolean(lockedRec);
 }
 
 function openWelcomeModal() {
@@ -1573,11 +1632,14 @@ function openWelcomeModal() {
     )
     .join("");
 
+  populateWelcomeRecipientSelect(current);
+
   if (!locked) {
     grid.querySelectorAll(".welcome-friend-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         grid.querySelectorAll(".welcome-friend-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
+        populateWelcomeRecipientSelect(btn.dataset.name);
       });
     });
   }
@@ -1612,6 +1674,9 @@ window.addEventListener("storage", (e) => {
   if (e.key === LOCKED_TRADER_KEY && lockedTraderMemory) {
     localStorage.setItem(LOCKED_TRADER_KEY, lockedTraderMemory);
   }
+  if (e.key === LOCKED_RECIPIENT_KEY && lockedRecipientMemory) {
+    localStorage.setItem(LOCKED_RECIPIENT_KEY, lockedRecipientMemory);
+  }
   if (e.key === STORAGE_KEY) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }
@@ -1632,7 +1697,7 @@ renderAll();
 initCloudSync();
 startCountdownTicker();
 startAutoBackup();
-if (!getLockedTrader()) {
+if (!getLockedTrader() || !getLockedRecipient()) {
   openWelcomeModal();
 }
 
