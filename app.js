@@ -1019,16 +1019,27 @@ function renderActivity() {
       const actionText = tr.action === "BUY" ? "compró" : "vendió";
       const sideBadge = `<span class="tag ${tr.side === "YES" ? "tag-yes" : "tag-no"}">${tr.side === "YES" ? "SÍ" : "NO"}</span>`;
       return `
-        <div class="activity-item">
+        <div class="activity-item" role="button" tabindex="0" data-market-id="${escapeHtml(tr.marketId)}" data-side="${escapeHtml(tr.side)}">
           <div class="activity-main">
             <div class="avatar" style="background:${getUserColor(tr.trader)}">${escapeHtml(getInitials(tr.trader))}</div>
             <span><strong>${escapeHtml(tr.trader)}</strong> ${actionText} ${sideBadge} en <strong>${escapeHtml(label)}</strong> por <strong class="mono">${fmtMoney(tr.amount)}</strong> (${tr.shares} acc. @ ${fmtCents(tr.price)})</span>
           </div>
-          <span class="activity-time">${timeAgo(tr.t)}</span>
+          <span class="activity-time">${timeAgo(tr.t)} · Ver →</span>
         </div>
       `;
     })
     .join("");
+
+  list.querySelectorAll(".activity-item[data-market-id]").forEach((item) => {
+    const open = () => openMarketModal(item.dataset.marketId, item.dataset.side || "YES");
+    item.addEventListener("click", open);
+    item.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        open();
+      }
+    });
+  });
 }
 
 // ----------------------------------------------------------------------------
